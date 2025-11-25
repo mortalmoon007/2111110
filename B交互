@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能生活助手</title>
+    <style>
+        /* 你的CSS样式保持不变 */
+        body {
+            font-family: 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        .columns {
+            display: flex;
+            gap: 20px;
+        }
+        .column {
+            flex: 1;
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        .task-list {
+            min-height: 400px;
+            border-radius: 10px;
+            padding: 15px;
+        }
+        .task {
+            background: #f8f9fa;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+            border-left: 4px solid #3498db;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .task:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        .todo { 
+            border-left-color: #e74c3c; 
+            background: #ffeaa7;
+        }
+        .done { 
+            border-left-color: #27ae60; 
+            background: #55efc4;
+            text-decoration: line-through;
+            opacity: 0.8;
+        }
+        .task-actions {
+            display: flex;
+            gap: 5px;
+        }
+        .btn {
+            padding: 5px 10px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .btn-complete {
+            background: #27ae60;
+            color: white;
+        }
+        .btn-delete {
+            background: #95a5a6;
+            color: white;
+        }
+        .btn-redo {
+            background: #3498db;
+            color: white;
+        }
+        .add-task {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 10px;
+            width: 100%;
+        }
+        .progress-bar {
+            height: 8px;
+            background: #ecf0f1;
+            border-radius: 4px;
+            margin: 10px 0;
+            overflow: hidden;
+        }
+        .progress {
+            height: 100%;
+            background: #27ae60;
+            transition: width 0.3s ease;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 15px;
+        }
+        .stat-item {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+            font-size: 14px;
+        }
+
+        /* AI按钮样式 */
+        .ai-plan-btn {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-left: 10px;
+            transition: all 0.3s ease;
+        }
+        .ai-plan-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            .columns {
+                flex-direction: column;
+            }
+            .container {
+                padding: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 进度统计 -->
+        <div style="background: white; padding: 15px; border-radius: 10px; margin-bottom: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <h3 style="margin: 0;">📊 任务进度</h3>
+                <button class="ai-plan-btn" id="ai-plan-button">🤖 AI时间规划</button>
+            </div>
+            <div class="progress-bar">
+                <div class="progress" id="progress-bar" style="width: 25%;"></div>
+            </div>
+            <div class="stats-grid">
+                <div class="stat-item">
+                    <div>总任务</div>
+                    <strong id="total-count">4</strong>
+                </div>
+                <div class="stat-item">
+                    <div>已完成</div>
+                    <strong id="done-count">1</strong>
+                </div>
+                <div class="stat-item">
+                    <div>完成率</div>
+                    <strong id="progress-percent">25%</strong>
+                </div>
+            </div>
+        </div>
+        
+        <div class="columns">
+            <!-- 待办列 -->
+            <div class="column">
+                <h2>📋 待办任务</h2>
+                <div class="task-list" id="todo-list">
+                    <!-- 任务会动态添加到这里 -->
+                </div>
+                <button class="add-task" id="add-task-button">+ 添加新任务</button>
+            </div>
+            
+            <!-- 已完成列 -->
+            <div class="column">
+                <h2>✅ 已完成</h2>
+                <div class="task-list" id="done-list">
+                    <!-- 任务会动态添加到这里 -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 真实的AI服务客户端 - 使用DeepSeek API
+        class AIClient {
+            constructor() {
+                this.apiKey = 'sk-42a45698bc4c4f01bc63a056fc4f58d4'; // A提供的API密钥
+                this.baseURL = 'https://api.deepseek.com/v1/chat/completions';
+            }
+            
+            // 生成时间规划的提示词
+            createTimePlanPrompt(availableTime, tasks, priority = '均衡') {
+                const taskStr = tasks.join('、');
+                return [
+                    {
+                        "role": "system",
+                        "content": `你是智能生活规划助手，需根据用户可用时间、任务类型、优先级，生成精准可落地的时间安排：
+1. 时间拆分合理，无冗余；
+2. 任务衔接顺畅；
+3. 严格分点（用数字1.2.3.开头），每条不超过20字；
+4. 优先满足高优先级任务，兼顾其他需求；
+5. 若输入时间无效，直接回复"请输入合理的可用时长（如1小时、30分钟）"。`
+                    },
+                    {
+                        "role": "user", 
+                        "content": `可用时间${availableTime}，需安排${taskStr}，优先级：${priority}，帮我做时间规划`
+                    }
+                ];
+            }
+            
+            // 获取真实的时间规划建议 - 调用DeepSeek API
+            async getTimePlan(availableTime, tasks, priority = '均衡') {
+                try {
+                    console.log('调用真实DeepSeek API...', { availableTime, tasks, priority });
+                    
+                    const messages = this.createTimePlanPrompt(availableTime, tasks, priority);
+                    
+                    const response = await fetch(this.baseURL, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${this.apiKey}`
+                        },
+                        body: JSON.stringify({
+                            model: "deepseek-chat",
+                            messages: messages,
+                            max_tokens: 500,
+                            temperature: 0.7
+                        })
+                    });
+                    
+                    if (!response.ok) {
+                        const errorText = await response.text();
+                        throw new Error(`API请求失败: ${response.status} - ${errorText}`);
+                    }
+                    
+                    const data = await response.json();
+                    
+                    if (data.choices && data.choices[0] && data.choices[0].message) {
+                        return data.choices[0].message.content;
+                    } else {
+                        throw new Error('API返回数据格式异常');
+                    }
+                    
+                } catch (error) {
+                    console.error('DeepSeek API调用失败:', error);
+                    
+                    // 如果API调用失败，返回友好的错误信息
+                    if (error.message.includes('401') || error.message.includes('403')) {
+                        return 'API密钥无效或已过期，请联系管理员更新密钥';
+                    } else if (error.message.includes('429')) {
+                        return 'API调用频率超限，请稍后重试';
+                    } else if (error.message.includes('500')) {
+                        return 'AI服务暂时不可用，请稍后重试';
+                    } else {
+                        return `网络错误: ${error.message}`;
+                    }
+                }
+            }
+        }
+
+        // 核心任务管理器
+        class TaskManager {
+            constructor() {
+                this.tasks = this.loadTasks() || [
+                    { id: 1, title: '复习高等数学', status: 'todo' },
+                    { id: 2, title: '健身房锻炼', status: 'todo' },
+                    { id: 3, title: '阅读30分钟', status: 'todo' },
+                    { id: 4, title: '完成智能助手开发', status: 'done' }
+                ];
+                this.aiClient = new AIClient();
+                this.initEventListeners();
+                this.renderTasks();
+                this.updateProgress();
+            }
+            
+            // 初始化事件监听
+            initEventListeners() {
+                document.getElementById('add-task-button').addEventListener('click', () => {
+                    this.addNewTask();
+                });
+                
+                document.getElementById('ai-plan-button').addEventListener('click', () => {
+                    this.showTimePlanModal();
+                });
+            }
+            
+            // 加载任务从本地存储
+            loadTasks() {
+                const saved = localStorage.getItem('smartLifeTasks');
+                return saved ? JSON.parse(saved) : null;
+            }
+            
+            // 保存任务到本地存储
+            saveTasks() {
+                localStorage.setItem('smartLifeTasks', JSON.stringify(this.tasks));
+            }
+            
+            // 完成任务
+            completeTask(taskId) {
+                this.updateTaskStatus(taskId, 'done');
+                this.showMessage('任务完成！恭喜！🎉', 'success');
+            }
+            
+            // 重新开始任务
+            redoTask(taskId) {
+                this.updateTaskStatus(taskId, 'todo');
+                this.showMessage('任务已重新开始！', 'info');
+            }
+            
+            // 删除任务
+            deleteTask(taskId) {
+                this.tasks = this.tasks.filter(task => task.id !== taskId);
+                this.renderTasks();
+                this.updateProgress();
+                this.saveTasks();
+                this.showMessage('任务已删除', 'info');
+            }
+            
+            // 更新任务状态
+            updateTaskStatus(taskId, newStatus) {
+                const task = this.tasks.find(t => t.id === taskId);
+                if (task) {
+                    task.status = newStatus;
+                    this.renderTasks();
+                    this.updateProgress();
+                    this.saveTasks();
+                }
+            }
+            
+            // 渲染任务列表
+            renderTasks() {
+                // 清空所有列表
+                document.getElementById('todo-list').innerHTML = '';
+                document.getElementById('done-list').innerHTML = '';
+                
+                // 重新渲染任务
+                this.tasks.forEach(task => {
+                    const taskElement = this.createTaskElement(task);
+                    const targetList = document.getElementById(`${task.status}-list`);
+                    if (targetList) {
+                        targetList.appendChild(taskElement);
+                    }
+                });
+            }
+            
+            // 创建任务元素
+            createTaskElement(task) {
+                const taskDiv = document.createElement('div');
+                taskDiv.className = `task ${task.status}`;
+                taskDiv.dataset.id = task.id;
+                
+                let actionsHtml = '';
+                if (task.status === 'todo') {
+                    actionsHtml = `
+                        <button class="btn btn-complete" onclick="taskManager.completeTask(${task.id})">完成</button>
+                        <button class="btn btn-delete" onclick="taskManager.deleteTask(${task.id})">删除</button>
+                    `;
+                } else {
+                    actionsHtml = `
+                        <button class="btn btn-redo" onclick="taskManager.redoTask(${task.id})">重做</button>
+                        <button class="btn btn-delete" onclick="taskManager.deleteTask(${task.id})">删除</button>
+                    `;
+                }
+                
+                taskDiv.innerHTML = `
+                    <div>
+                        <span>${this.getTaskIcon(task.title)} ${task.title}</span>
+                    </div>
+                    <div class="task-actions">${actionsHtml}</div>
+                `;
+                
+                return taskDiv;
+            }
+            
+            // 获取任务图标
+            getTaskIcon(title) {
+                if (title.includes('数学') || title.includes('学习') || title.includes('阅读')) return '📚';
+                if (title.includes('健身') || title.includes('运动') || title.includes('锻炼')) return '🏃';
+                if (title.includes('开发') || title.includes('项目')) return '💻';
+                if (title.includes('会议') || title.includes('聚会')) return '👥';
+                if (title.includes('采购') || title.includes('超市')) return '🛒';
+                if (title.includes('总结') || title.includes('回顾') || title.includes('计划')) return '📊';
+                if (title.includes('整理') || title.includes('房间')) return '🧹';
+                if (title.includes('喝水')) return '💧';
+                if (title.includes('放松')) return '🧘';
+                return '📝';
+            }
+            
+            // 更新进度
+            updateProgress() {
+                const total = this.tasks.length;
+                const done = this.tasks.filter(task => task.status === 'done').length;
+                const percent = total > 0 ? Math.round((done / total) * 100) : 0;
+                
+                document.getElementById('done-count').textContent = done;
+                document.getElementById('total-count').textContent = total;
+                document.getElementById('progress-percent').textContent = percent + '%';
+                document.getElementById('progress-bar').style.width = percent + '%';
+            }
+            
+            // 显示消息
+            showMessage(message, type) {
+                const messageDiv = document.createElement('div');
+                messageDiv.style.cssText = `
+                    position: fixed;
+                    top: 20px;
+                    right: 20px;
+                    background: ${type === 'success' ? '#27ae60' : '#3498db'};
+                    color: white;
+                    padding: 15px 25px;
+                    border-radius: 8px;
+                    z-index: 1000;
+                    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+                `;
+                messageDiv.textContent = message;
+                document.body.appendChild(messageDiv);
+                
+                setTimeout(() => {
+                    if (document.body.contains(messageDiv)) {
+                        document.body.removeChild(messageDiv);
+                    }
+                }, 3000);
+            }
+            
+            // 添加新任务
+            addNewTask() {
+                const title = prompt('请输入新任务内容：');
+                if (title && title.trim()) {
+                    const newTask = {
+                        id: Date.now(),
+                        title: title.trim(),
+                        status: 'todo'
+                    };
+                    this.tasks.push(newTask);
+                    this.renderTasks();
+                    this.updateProgress();
+                    this.saveTasks();
+                    this.showMessage('新任务已添加！', 'success');
+                }
+            }
+            
+            // 显示时间规划弹窗
+            async showTimePlanModal() {
+                const availableTime = prompt('📅 请输入可用时间：\n例如：2小时、90分钟、下午3点-5点', '2小时');
+                if (!availableTime) return;
+                
+                const currentTasks = this.getCurrentTaskTitles();
+                if (currentTasks.length === 0) {
+                    this.showMessage('请先添加一些任务！', 'info');
+                    return;
+                }
+                
+                this.showLoading('AI正在生成时间规划...');
+                
+                try {
+                    const suggestion = await this.aiClient.getTimePlan(availableTime, currentTasks);
+                    this.hideLoading();
+                    this.showAISuggestion('⏰ AI时间规划建议', suggestion);
+                } catch (error) {
+                    this.hideLoading();
+                    this.showMessage('AI服务调用失败: ' + error.message, 'error');
+                }
+            }
+            
+            // 获取当前任务标题列表
+            getCurrentTaskTitles() {
+                return this.tasks
+                    .filter(task => task.status === 'todo')
+                    .map(task => task.title.replace(/[📚🏃💻👥🛒📊🧹💧🧘📝]/g, '').trim());
+            }
+            
+            // 显示AI建议
+            showAISuggestion(title, content) {
+                const modal = document.createElement('div');
+                modal.style.cssText = `
+                    position: fixed;
+                    top: 50%;
+                    left: 50%;
+                    transform: translate(-50%, -50%);
+                    background: white;
+                    padding: 25px;
+                    border-radius: 15px;
+                    box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+                    z-index: 1000;
+                    max-width: 500px;
+                    width: 90%;
+                    max-height: 70vh;
+                    overflow-y: auto;
+                `;
+                
+                modal.innerHTML = `
+                    <div style="margin-bottom: 20px;">
+                        <h3 style="margin: 0 0 15px 0; color: #333;">${title}</h3>
+                        <div style="
+                            background: #f8f9fa;
+                            padding: 15px;
+                            border-radius: 8px;
+                            border-left: 4px solid #667eea;
+                            white-space: pre-line;
+                            line-height: 1.5;
+                        ">${content}</div>
+                    </div>
+                    <button onclick="this.closest('div').remove(); document.getElementById('ai-modal-overlay')?.remove();" style="
+                        background: #667eea;
+                        color: white;
+                        border: none;
+                        padding: 10px 20px;
+                        border-radius: 6px;
+                        cursor: pointer;
+                        width: 100%;
+                    ">关闭</button>
+                `;
+                
+                // 添加背景遮罩
+                const overlay = document.createElement('div');
+                overlay.id = 'ai-modal-overlay';
+                overlay.style.cssText = `
+                    position: fixed;
+                    top: 0;
+                    left: 0;
+                    width: 100%;
+                    height: 100%;
+                    background: rgba(0,0,0,0.5);
+                    z-index: 999;
+                `;
+                overlay.onclick = () => {
+                    document.body.removeChild(overlay);
+                    document.body.removeChild(modal);
+                };
+                
+                document.body.appendChild(overlay);
+                document.body.appendChild(modal);
+            }
+            
+            // 显示加载中
+            showLoading(message) {
+                this.hideLoading();
+                
+                const loading = document.createElement('div');
+                loading.id = 'ai-loading';
+                loading.style.cssText = `
+                    position: fixed;
+                    top: 50%;
+                    left: 50%;
+                    transform: translate(-50%, -50%);
+                    background: white;
+                    padding: 20px;
+                    border-radius: 10px;
+                    box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+                    z-index: 1001;
+                `;
+                loading.innerHTML = `
+                    <div style="text-align: center;">
+                        <div style="font-size: 24px; margin-bottom: 10px;">⏳</div>
+                        <div>${message}</div>
+                    </div>
+                `;
+                
+                document.body.appendChild(loading);
+            }
+            
+            // 隐藏加载中
+            hideLoading() {
+                const loading = document.getElementById('ai-loading');
+                if (loading) {
+                    document.body.removeChild(loading);
+                }
+            }
+        }
+        
+        // 初始化任务管理器
+        const taskManager = new TaskManager();
+        
+        console.log('🎉 智能生活助手启动成功！包含真实的DeepSeek AI时间规划功能！');
+    </script>
+</body>
+</html>
